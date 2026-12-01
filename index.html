@@ -307,6 +307,19 @@
         .southpark-btn, .southpark-card, .southpark-row { --tile: #7b4bb5; --tile-ink: #fff;    --tile-strong: #6f43a4; }
         .koth-btn,      .koth-card,      .koth-row      { --tile: #d1622a; --tile-ink: #fff;    --tile-strong: #ac4e1e; }
         .laworder-btn,  .laworder-card,  .laworder-row  { --tile: #2c3e50; --tile-ink: #fff;    --tile-strong: #2c3e50; }
+        .christmas-btn, .christmas-card                 { --tile: #1f7a3f; --tile-ink: #fff;    --tile-strong: #1b6b37; }
+
+        /* Holiday special: full-width tile under the regular channels */
+        .christmas-btn { grid-column: 1 / -1; }
+        .christmas-btn .xmas-sub {
+            display: block;
+            font-family: 'Roboto Mono', ui-monospace, monospace;
+            font-size: 0.4em;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            opacity: 0.85;
+            margin-top: 6px;
+        }
 
         /* ── Channel guide (season filters) ──────────────────────────────── */
         .filter-toggle-btn {
@@ -725,7 +738,7 @@
     <div class="container">
         <div class="status-strip">
             <span class="on-air"><span class="rec-dot"></span>On Air</span>
-            <span class="source-tag">Ch. 1&ndash;6</span>
+            <span class="source-tag">Ch. 1&ndash;7</span>
             <span class="timecode" id="timecode">00:00:00:00</span>
         </div>
 
@@ -773,6 +786,13 @@
                 Law &amp; Order
                 <span class="btn-seen-count" id="seen-laworder"></span>
             </button>
+            <button class="show-btn christmas-btn" onclick="getRandomChristmasEpisode()">
+                <span class="ch-label">CH 07</span>
+                <span class="btn-emoji">🎄</span>
+                Christmas Special
+                <span class="xmas-sub">Family Guy &middot; Simpsons &middot; King of the Hill</span>
+                <span class="btn-seen-count" id="seen-christmas"></span>
+            </button>
         </div>
 
         <button class="filter-toggle-btn" id="filterToggleBtn" onclick="toggleFilterPanel()">&#9881; Channel Guide &#9660;</button>
@@ -809,8 +829,6 @@
     <script>
         // Shared watch-history API (Cloudflare Worker + KV) — replaces
         // per-browser localStorage so "watched" is the same everywhere.
-        // Shared watch-history API (Cloudflare Worker + KV) — replaces
-        // per-browser localStorage so "watched" is the same everywhere.
         const API_BASE = 'https://api.whatshouldwewatch.geekvoice.net';
 
         // TVMaze is keyless; one /episodes call per show returns the full
@@ -823,6 +841,64 @@
             koth:      { name: "King of the Hill", tvmazeId: 115 },
             laworder:  { name: "Law & Order",      tvmazeId: 562 }
         };
+
+        // CH 07 pulls holiday episodes from these shows. Episodes are matched
+        // by title against the live TVMaze catalogue (so season/episode
+        // numbering can never drift), plus any title with a Christmas-y word.
+        // Watch history is recorded against the episode's own show.
+        const christmasShows = ['familyguy', 'simpsons', 'koth'];
+        const christmasTitles = {
+            familyguy: [
+                "A Very Special Family Guy Freakin' Christmas",
+                "Road to the North Pole",
+                "Jesus, Mary and Joseph!",
+                "Christmas Guy",
+                "How the Griffin Stole Christmas",
+                "Don't Be a Dickens at Christmas",
+                "Yule. Tide. Repeat.",
+                "Christmas Is Coming",
+                "Christmas Crime"
+            ],
+            simpsons: [
+                "Simpsons Roasting on an Open Fire",
+                "Marge Be Not Proud",
+                "Miracle on Evergreen Terrace",
+                "Grift of the Magi",
+                "Skinner's Sense of Snow",
+                "'Tis the Fifteenth Season",
+                "Simpsons Christmas Stories",
+                "Kill Gil, Volumes I & II",
+                "The Fight Before Christmas",
+                "Holidays of Future Passed",
+                "White Christmas Blues",
+                "I Won't Be Home for Christmas",
+                "The Nightmare After Krustmas",
+                "'Tis the 30th Season",
+                "A Springfield Summer Christmas for Christmas",
+                "O C'mon All Ye Faithful"
+            ],
+            koth: [
+                "Pretty, Pretty Dresses",
+                "'Twas the Nut Before Christmas",
+                "The Father, the Son, and J.C.",
+                "Ho Yeah!"
+            ]
+        };
+        const CHRISTMAS_TITLE_RE = /christmas|xmas|krustmas|santa|yule|noel|navidad|mistletoe|jingle|sleigh|reindeer|nativity/i;
+
+        function normTitle(t) {
+            return (t || '').toLowerCase().replace(/[\u2018\u2019\u201c\u201d]/g, "'").replace(/[^a-z0-9]+/g, '');
+        }
+        function isChristmasEpisode(key, ep) {
+            if (CHRISTMAS_TITLE_RE.test(ep.name || '')) return true;
+            const n = normTitle(ep.name);
+            // "startsWith" also catches two-parters titled "... (Part 1)"
+            return n && christmasTitles[key].some(t => n.startsWith(normTitle(t)));
+        }
+        function getCachedChristmasEpisodes(key) {
+            const cached = getCachedEpisodes(key);
+            return cached ? cached.episodes.filter(ep => isChristmasEpisode(key, ep)) : null;
+        }
 
         // Hardcoded defaults so the filter panel works immediately.
         // Overridden from the TVMaze episode list on first pick.
@@ -1007,6 +1083,18 @@
                 const count = Object.keys(getSeenMap(key)).length;
                 el.textContent = count > 0 ? `${count} seen` : '';
             });
+            const xmasEl = document.getElementById('seen-christmas');
+            if (xmasEl) {
+                let seen = 0, total = 0, known = true;
+                christmasShows.forEach(key => {
+                    const eps = getCachedChristmasEpisodes(key);
+                    if (!eps) { known = false; return; }
+                    const seenSet = getSeen(key);
+                    total += eps.length;
+                    seen  += eps.filter(ep => seenSet.has(seenKey(ep.s, ep.e))).length;
+                });
+                xmasEl.textContent = known && seen > 0 ? `${seen}/${total} seen` : '';
+            }
         }
 
         function toggleFilterPanel() {
@@ -1111,9 +1199,77 @@
             }
         }
 
-        function displayEpisode(showKey, ep) {
+        // CH 07: random unwatched Christmas episode across the holiday shows.
+        // Season filters are ignored here — it's a special.
+        async function getRandomChristmasEpisode() {
+            showLoading();
+            try {
+                const pools = await Promise.all(christmasShows.map(async key => {
+                    const eps  = (await getEpisodes(key)).filter(ep => isChristmasEpisode(key, ep));
+                    const seen = getSeen(key);
+                    return eps.map(ep => ({ key, ep, seen: seen.has(seenKey(ep.s, ep.e)) }));
+                }));
+                const all = pools.flat();
+                const candidates = all.filter(c => !c.seen);
+
+                if (candidates.length === 0) {
+                    hideLoading();
+                    updateButtonBadges();
+                    if (all.length === 0) showError('No Christmas episodes found in the catalogue.');
+                    else displayAllChristmasSeen();
+                    return;
+                }
+
+                const { key, ep } = candidates[Math.floor(Math.random() * candidates.length)];
+                addSeen(key, ep.s, ep.e);
+                updateButtonBadges();
+                renderFilterPanel();
+
+                displayEpisode(key, ep, 'christmas');
+                document.getElementById('showTitle').textContent = `🎄 ${showData[key].name}`;
+                hideLoading();
+            } catch (error) {
+                hideLoading();
+                showError(error.message);
+            }
+        }
+
+        // Unmark only the Christmas episodes, leaving the rest of each
+        // show's watch history alone.
+        async function resetChristmasSeen() {
+            await Promise.all(christmasShows.map(key => {
+                const eps = getCachedChristmasEpisodes(key) || [];
+                const map = seenCache[key] || {};
+                return Promise.all(eps.filter(ep => map[seenKey(ep.s, ep.e)]).map(ep => {
+                    delete map[seenKey(ep.s, ep.e)];
+                    return fetch(`${API_BASE}/seen/${key}/${ep.s}/${ep.e}`, { method: 'DELETE' })
+                        .catch(err => console.error('watch-history sync failed', err));
+                }));
+            }));
+            updateButtonBadges();
+            renderFilterPanel();
+        }
+
+        function displayAllChristmasSeen() {
             const resultCard = document.getElementById('resultCard');
-            resultCard.className = `result-card show ${showKey}-card`;
+            resultCard.className = 'result-card show christmas-card';
+            document.getElementById('showTitle').textContent     = '🎄 Christmas Special';
+            document.getElementById('episodeTitle').textContent  = "You've seen them all!";
+            document.getElementById('seasonEpisode').textContent = '';
+            document.getElementById('description').textContent   =
+                'Every Christmas episode has been marked as watched. Reset to unwatch just the Christmas episodes.';
+            document.getElementById('metaInfo').innerHTML =
+                `<div style="grid-column:1/-1">
+                    <button class="try-again-btn" onclick="resetChristmasSeen(); hideResult();">
+                        ↺ Reset Christmas History
+                    </button>
+                </div>`;
+            resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function displayEpisode(showKey, ep, cardKey = showKey) {
+            const resultCard = document.getElementById('resultCard');
+            resultCard.className = `result-card show ${cardKey}-card`;
 
             document.getElementById('showTitle').textContent     = showData[showKey].name;
             document.getElementById('episodeTitle').textContent  = ep.name;

@@ -10,7 +10,7 @@ Hosted on GitHub Pages — no server, no API key.
 A Dashing-style dashboard: flat colour tiles on a white studio background,
 with broadcast trimmings — SMPTE colour bars, an ON AIR light, a running
 timecode, CRT scanlines, and a "Please Stand By" test card while episodes
-load. Each show is a channel (CH 01–06) with its own colour, carried through
+load. Each show is a channel (CH 01–06, plus a CH 07 Christmas Special that picks holiday episodes of Family Guy, The Simpsons and King of the Hill) with its own colour, carried through
 to the season filters ("Channel Guide") and the now-playing card.
 
 ## How it works
