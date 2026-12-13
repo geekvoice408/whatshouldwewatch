@@ -308,11 +308,12 @@
         .koth-btn,      .koth-card,      .koth-row      { --tile: #d1622a; --tile-ink: #fff;    --tile-strong: #ac4e1e; }
         .laworder-btn,  .laworder-card,  .laworder-row  { --tile: #2c3e50; --tile-ink: #fff;    --tile-strong: #2c3e50; }
         .christmas-btn, .christmas-card                 { --tile: #1f7a3f; --tile-ink: #fff;    --tile-strong: #1b6b37; }
+        .halloween-btn, .halloween-card                 { --tile: #1c1520; --tile-ink: #ff8c1a; --tile-strong: #b35400; }
 
-        /* Holiday special: full-width tile under the regular channels */
-        .christmas-btn { grid-column: 1 / -1; }
-        .christmas-btn[hidden] { display: none; }
-        .christmas-btn .xmas-sub {
+        /* Seasonal specials: full-width tile under the regular channels */
+        .special-btn { grid-column: 1 / -1; }
+        .special-btn[hidden] { display: none; }
+        .special-btn .special-sub {
             display: block;
             font-family: 'Roboto Mono', ui-monospace, monospace;
             font-size: 0.4em;
@@ -787,12 +788,19 @@
                 Law &amp; Order
                 <span class="btn-seen-count" id="seen-laworder"></span>
             </button>
-            <button class="show-btn christmas-btn" id="christmasBtn" hidden onclick="getRandomChristmasEpisode()">
+            <button class="show-btn special-btn christmas-btn" id="special-christmas" hidden onclick="getRandomSpecialEpisode('christmas')">
                 <span class="ch-label">CH 07</span>
                 <span class="btn-emoji">🎄</span>
                 Christmas Special
-                <span class="xmas-sub">Family Guy &middot; Simpsons &middot; King of the Hill</span>
+                <span class="special-sub">Family Guy &middot; Simpsons &middot; King of the Hill</span>
                 <span class="btn-seen-count" id="seen-christmas"></span>
+            </button>
+            <button class="show-btn special-btn halloween-btn" id="special-halloween" hidden onclick="getRandomSpecialEpisode('halloween')">
+                <span class="ch-label">CH 07</span>
+                <span class="btn-emoji">🎃</span>
+                Treehouse of Horror
+                <span class="special-sub">The Simpsons Halloween Specials</span>
+                <span class="btn-seen-count" id="seen-halloween"></span>
             </button>
         </div>
 
@@ -843,62 +851,88 @@
             laworder:  { name: "Law & Order",      tvmazeId: 562 }
         };
 
-        // CH 07 pulls holiday episodes from these shows. Episodes are matched
-        // by title against the live TVMaze catalogue (so season/episode
-        // numbering can never drift), plus any title with a Christmas-y word.
+        // ── Seasonal specials (CH 07) ────────────────────────────────────────
+        // Each special pulls holiday episodes from some shows and is only on
+        // the air during its season (viewer's local date; months are 0-based,
+        // inclusive). Episodes are matched by title against the live TVMaze
+        // catalogue, so season/episode numbering can never drift: either a
+        // listed title, or any title matching the special's keyword regex.
         // Watch history is recorded against the episode's own show.
-        const christmasShows = ['familyguy', 'simpsons', 'koth'];
-        const christmasTitles = {
-            familyguy: [
-                "A Very Special Family Guy Freakin' Christmas",
-                "Road to the North Pole",
-                "Jesus, Mary and Joseph!",
-                "Christmas Guy",
-                "How the Griffin Stole Christmas",
-                "Don't Be a Dickens at Christmas",
-                "Yule. Tide. Repeat.",
-                "Christmas Is Coming",
-                "Christmas Crime"
-            ],
-            simpsons: [
-                "Simpsons Roasting on an Open Fire",
-                "Marge Be Not Proud",
-                "Miracle on Evergreen Terrace",
-                "Grift of the Magi",
-                "Skinner's Sense of Snow",
-                "'Tis the Fifteenth Season",
-                "Simpsons Christmas Stories",
-                "Kill Gil, Volumes I & II",
-                "The Fight Before Christmas",
-                "Holidays of Future Passed",
-                "White Christmas Blues",
-                "I Won't Be Home for Christmas",
-                "The Nightmare After Krustmas",
-                "'Tis the 30th Season",
-                "A Springfield Summer Christmas for Christmas",
-                "O C'mon All Ye Faithful"
-            ],
-            koth: [
-                "Pretty, Pretty Dresses",
-                "'Twas the Nut Before Christmas",
-                "The Father, the Son, and J.C.",
-                "Ho Yeah!"
-            ]
+        // Add ?special=christmas (or halloween) to the URL to force one on.
+        const specials = {
+            christmas: {
+                name: 'Christmas Special', emoji: '🎄',
+                from: [10, 1], to: [0, 2],          // Nov 1 – Jan 2
+                titleRe: /christmas|xmas|krustmas|santa|yule|noel|navidad|mistletoe|jingle|sleigh|reindeer|nativity/i,
+                titles: {
+                    familyguy: [
+                        "A Very Special Family Guy Freakin' Christmas",
+                        "Road to the North Pole",
+                        "Jesus, Mary and Joseph!",
+                        "Christmas Guy",
+                        "How the Griffin Stole Christmas",
+                        "Don't Be a Dickens at Christmas",
+                        "Yule. Tide. Repeat.",
+                        "Christmas Is Coming",
+                        "Christmas Crime"
+                    ],
+                    simpsons: [
+                        "Simpsons Roasting on an Open Fire",
+                        "Marge Be Not Proud",
+                        "Miracle on Evergreen Terrace",
+                        "Grift of the Magi",
+                        "Skinner's Sense of Snow",
+                        "'Tis the Fifteenth Season",
+                        "Simpsons Christmas Stories",
+                        "Kill Gil, Volumes I & II",
+                        "The Fight Before Christmas",
+                        "Holidays of Future Passed",
+                        "White Christmas Blues",
+                        "I Won't Be Home for Christmas",
+                        "The Nightmare After Krustmas",
+                        "'Tis the 30th Season",
+                        "A Springfield Summer Christmas for Christmas",
+                        "O C'mon All Ye Faithful"
+                    ],
+                    koth: [
+                        "Pretty, Pretty Dresses",
+                        "'Twas the Nut Before Christmas",
+                        "The Father, the Son, and J.C.",
+                        "Ho Yeah!"
+                    ]
+                }
+            },
+            halloween: {
+                name: 'Treehouse of Horror', emoji: '🎃',
+                from: [8, 15], to: [9, 31],         // Sep 15 – Oct 31
+                // Every "Treehouse of Horror …" episode (including the
+                // "Treehouse of Horror Presents" ones), plus "Halloween of Horror".
+                titleRe: /treehouse of horror|halloween/i,
+                titles: { simpsons: [] }
+            }
         };
-        const CHRISTMAS_TITLE_RE = /christmas|xmas|krustmas|santa|yule|noel|navidad|mistletoe|jingle|sleigh|reindeer|nativity/i;
 
         function normTitle(t) {
             return (t || '').toLowerCase().replace(/[\u2018\u2019\u201c\u201d]/g, "'").replace(/[^a-z0-9]+/g, '');
         }
-        function isChristmasEpisode(key, ep) {
-            if (CHRISTMAS_TITLE_RE.test(ep.name || '')) return true;
+        function isSpecialEpisode(special, key, ep) {
+            if (special.titleRe.test(ep.name || '')) return true;
             const n = normTitle(ep.name);
             // "startsWith" also catches two-parters titled "... (Part 1)"
-            return n && christmasTitles[key].some(t => n.startsWith(normTitle(t)));
+            return !!n && special.titles[key].some(t => n.startsWith(normTitle(t)));
         }
-        function getCachedChristmasEpisodes(key) {
+        function getCachedSpecialEpisodes(special, key) {
             const cached = getCachedEpisodes(key);
-            return cached ? cached.episodes.filter(ep => isChristmasEpisode(key, ep)) : null;
+            return cached ? cached.episodes.filter(ep => isSpecialEpisode(special, key, ep)) : null;
+        }
+
+        // Is `d` inside the window from..to (each [month, day], inclusive)?
+        // Handles windows that wrap past New Year.
+        function inSeason(special, d = new Date()) {
+            const md = (m, day) => m * 100 + day;
+            const now = md(d.getMonth(), d.getDate());
+            const from = md(...special.from), to = md(...special.to);
+            return from <= to ? (now >= from && now <= to) : (now >= from || now <= to);
         }
 
         // Hardcoded defaults so the filter panel works immediately.
@@ -1084,18 +1118,19 @@
                 const count = Object.keys(getSeenMap(key)).length;
                 el.textContent = count > 0 ? `${count} seen` : '';
             });
-            const xmasEl = document.getElementById('seen-christmas');
-            if (xmasEl) {
+            Object.entries(specials).forEach(([id, special]) => {
+                const el = document.getElementById(`seen-${id}`);
+                if (!el) return;
                 let seen = 0, total = 0, known = true;
-                christmasShows.forEach(key => {
-                    const eps = getCachedChristmasEpisodes(key);
+                Object.keys(special.titles).forEach(key => {
+                    const eps = getCachedSpecialEpisodes(special, key);
                     if (!eps) { known = false; return; }
                     const seenSet = getSeen(key);
                     total += eps.length;
                     seen  += eps.filter(ep => seenSet.has(seenKey(ep.s, ep.e))).length;
                 });
-                xmasEl.textContent = known && seen > 0 ? `${seen}/${total} seen` : '';
-            }
+                el.textContent = known && seen > 0 ? `${seen}/${total} seen` : '';
+            });
         }
 
         function toggleFilterPanel() {
@@ -1200,13 +1235,14 @@
             }
         }
 
-        // CH 07: random unwatched Christmas episode across the holiday shows.
+        // CH 07: random unwatched episode from a seasonal special's shows.
         // Season filters are ignored here — it's a special.
-        async function getRandomChristmasEpisode() {
+        async function getRandomSpecialEpisode(id) {
+            const special = specials[id];
             showLoading();
             try {
-                const pools = await Promise.all(christmasShows.map(async key => {
-                    const eps  = (await getEpisodes(key)).filter(ep => isChristmasEpisode(key, ep));
+                const pools = await Promise.all(Object.keys(special.titles).map(async key => {
+                    const eps  = (await getEpisodes(key)).filter(ep => isSpecialEpisode(special, key, ep));
                     const seen = getSeen(key);
                     return eps.map(ep => ({ key, ep, seen: seen.has(seenKey(ep.s, ep.e)) }));
                 }));
@@ -1216,8 +1252,8 @@
                 if (candidates.length === 0) {
                     hideLoading();
                     updateButtonBadges();
-                    if (all.length === 0) showError('No Christmas episodes found in the catalogue.');
-                    else displayAllChristmasSeen();
+                    if (all.length === 0) showError(`No ${special.name} episodes found in the catalogue.`);
+                    else displayAllSpecialSeen(id);
                     return;
                 }
 
@@ -1226,8 +1262,8 @@
                 updateButtonBadges();
                 renderFilterPanel();
 
-                displayEpisode(key, ep, 'christmas');
-                document.getElementById('showTitle').textContent = `🎄 ${showData[key].name}`;
+                displayEpisode(key, ep, id);
+                document.getElementById('showTitle').textContent = `${special.emoji} ${showData[key].name}`;
                 hideLoading();
             } catch (error) {
                 hideLoading();
@@ -1235,11 +1271,12 @@
             }
         }
 
-        // Unmark only the Christmas episodes, leaving the rest of each
+        // Unmark only this special's episodes, leaving the rest of each
         // show's watch history alone.
-        async function resetChristmasSeen() {
-            await Promise.all(christmasShows.map(key => {
-                const eps = getCachedChristmasEpisodes(key) || [];
+        async function resetSpecialSeen(id) {
+            const special = specials[id];
+            await Promise.all(Object.keys(special.titles).map(key => {
+                const eps = getCachedSpecialEpisodes(special, key) || [];
                 const map = seenCache[key] || {};
                 return Promise.all(eps.filter(ep => map[seenKey(ep.s, ep.e)]).map(ep => {
                     delete map[seenKey(ep.s, ep.e)];
@@ -1251,18 +1288,19 @@
             renderFilterPanel();
         }
 
-        function displayAllChristmasSeen() {
+        function displayAllSpecialSeen(id) {
+            const special = specials[id];
             const resultCard = document.getElementById('resultCard');
-            resultCard.className = 'result-card show christmas-card';
-            document.getElementById('showTitle').textContent     = '🎄 Christmas Special';
+            resultCard.className = `result-card show ${id}-card`;
+            document.getElementById('showTitle').textContent     = `${special.emoji} ${special.name}`;
             document.getElementById('episodeTitle').textContent  = "You've seen them all!";
             document.getElementById('seasonEpisode').textContent = '';
             document.getElementById('description').textContent   =
-                'Every Christmas episode has been marked as watched. Reset to unwatch just the Christmas episodes.';
+                `Every ${special.name} episode has been marked as watched. Reset to unwatch just these episodes.`;
             document.getElementById('metaInfo').innerHTML =
                 `<div style="grid-column:1/-1">
-                    <button class="try-again-btn" onclick="resetChristmasSeen(); hideResult();">
-                        ↺ Reset Christmas History
+                    <button class="try-again-btn" onclick="resetSpecialSeen('${id}'); hideResult();">
+                        ↺ Reset ${special.name} History
                     </button>
                 </div>`;
             resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1328,17 +1366,18 @@
             setInterval(tick, 100);
         }
 
-        // ── Seasonal channels ────────────────────────────────────────────────
-        // CH 07 is only on the air from Nov 1 through Jan 2 (viewer's local
-        // time). Add ?christmas=1 to the URL to force it on for testing.
-        function isChristmasSeason(d = new Date()) {
-            const m = d.getMonth(), day = d.getDate();   // getMonth(): 0 = Jan
-            return m === 10 || m === 11 || (m === 0 && day <= 2);
-        }
-        if (isChristmasSeason() || new URLSearchParams(location.search).get('christmas') === '1') {
-            document.getElementById('christmasBtn').hidden = false;
-            document.getElementById('channelRange').innerHTML = 'Ch. 1&ndash;7';
-        }
+        // ── Seasonal channels: show whichever special is in season ─────────
+        (function showSeasonalSpecials() {
+            const forced = new URLSearchParams(location.search).get('special');
+            let any = false;
+            Object.entries(specials).forEach(([id, special]) => {
+                if (forced ? forced === id : inSeason(special)) {
+                    document.getElementById(`special-${id}`).hidden = false;
+                    any = true;
+                }
+            });
+            if (any) document.getElementById('channelRange').innerHTML = 'Ch. 1&ndash;7';
+        })();
 
         // ── Init ─────────────────────────────────────────────────────────────
         (async function init() {
