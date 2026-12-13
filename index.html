@@ -311,6 +311,7 @@
 
         /* Holiday special: full-width tile under the regular channels */
         .christmas-btn { grid-column: 1 / -1; }
+        .christmas-btn[hidden] { display: none; }
         .christmas-btn .xmas-sub {
             display: block;
             font-family: 'Roboto Mono', ui-monospace, monospace;
@@ -738,7 +739,7 @@
     <div class="container">
         <div class="status-strip">
             <span class="on-air"><span class="rec-dot"></span>On Air</span>
-            <span class="source-tag">Ch. 1&ndash;7</span>
+            <span class="source-tag" id="channelRange">Ch. 1&ndash;6</span>
             <span class="timecode" id="timecode">00:00:00:00</span>
         </div>
 
@@ -786,7 +787,7 @@
                 Law &amp; Order
                 <span class="btn-seen-count" id="seen-laworder"></span>
             </button>
-            <button class="show-btn christmas-btn" onclick="getRandomChristmasEpisode()">
+            <button class="show-btn christmas-btn" id="christmasBtn" hidden onclick="getRandomChristmasEpisode()">
                 <span class="ch-label">CH 07</span>
                 <span class="btn-emoji">🎄</span>
                 Christmas Special
@@ -1325,6 +1326,18 @@
             };
             tick();
             setInterval(tick, 100);
+        }
+
+        // ── Seasonal channels ────────────────────────────────────────────────
+        // CH 07 is only on the air from Nov 1 through Jan 2 (viewer's local
+        // time). Add ?christmas=1 to the URL to force it on for testing.
+        function isChristmasSeason(d = new Date()) {
+            const m = d.getMonth(), day = d.getDate();   // getMonth(): 0 = Jan
+            return m === 10 || m === 11 || (m === 0 && day <= 2);
+        }
+        if (isChristmasSeason() || new URLSearchParams(location.search).get('christmas') === '1') {
+            document.getElementById('christmasBtn').hidden = false;
+            document.getElementById('channelRange').innerHTML = 'Ch. 1&ndash;7';
         }
 
         // ── Init ─────────────────────────────────────────────────────────────
